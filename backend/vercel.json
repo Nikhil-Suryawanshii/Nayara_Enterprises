@@ -4,6 +4,9 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "src/assets/**"
+    },
+    "src/app.js": {
+      "includeFiles": "src/assets/**"
     }
   },
   "rewrites": [

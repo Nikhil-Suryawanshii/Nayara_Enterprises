@@ -3,11 +3,12 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { ensureDBConnected } from './config/db.js';
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { notFound } from './middlewares/notFound.js';
 import v1Routes from './routes/v1/index.js';
-import { sendError } from './utils/apiResponse.js';
+import { sendError, sendSuccess } from './utils/apiResponse.js';
 
 export function createApp() {
   const app = express();
@@ -60,6 +61,18 @@ export function createApp() {
   });
   app.use('/api', apiLimiter);
 
+  // Friendly root status & quiet favicon handling
+  app.get('/', (_req, res) =>
+    sendSuccess(res, {
+      message: 'NAYARA Enterprises Invoice API is running',
+      data: {
+        service: 'nayara-invoice-backend',
+        health: '/api/v1/health',
+      },
+    })
+  );
+  app.get(['/favicon.ico', '/favicon.png'], (_req, res) => res.status(204).end());
+
   // Versioned routes
   app.use('/api/v1', v1Routes);
 
@@ -68,4 +81,31 @@ export function createApp() {
   app.use(errorHandler);
 
   return app;
+}
+
+// Default export for Vercel's zero-config Express runtime
+const defaultApp = createApp();
+const SKIP_DB_PATHS = new Set(['/', '/favicon.ico', '/favicon.png']);
+
+export default async function handler(req, res) {
+  const pathname = (req.url || '/').split('?')[0];
+  if (!SKIP_DB_PATHS.has(pathname)) {
+    try {
+      await ensureDBConnected(env.mongoUri);
+    } catch (err) {
+      console.error('[Serverless Handler] Database connection failed:', err.message);
+      res.statusCode = 503;
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(
+        JSON.stringify({
+          success: false,
+          error: {
+            code: 'DATABASE_UNAVAILABLE',
+            message: 'Database connection is currently unavailable. Please try again shortly.',
+          },
+        })
+      );
+    }
+  }
+  return defaultApp(req, res);
 }

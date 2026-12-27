@@ -46,3 +46,21 @@ export async function disconnectDB() {
     console.log('[MongoDB] Connection closed');
   }
 }
+
+/**
+ * Serverless-safe cached connection helper (reused across warm Vercel invocations).
+ */
+export async function ensureDBConnected(mongoUri) {
+  if (getDBStatus().isConnected) {
+    return;
+  }
+
+  if (!globalThis.__nayaraDbPromise) {
+    globalThis.__nayaraDbPromise = connectDB(mongoUri).catch((err) => {
+      globalThis.__nayaraDbPromise = null;
+      throw err;
+    });
+  }
+
+  await globalThis.__nayaraDbPromise;
+}
