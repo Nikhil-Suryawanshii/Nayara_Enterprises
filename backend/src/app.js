@@ -27,7 +27,10 @@ export function createApp() {
       origin(origin, callback) {
         // Allow server-to-server, curl, Postman, and mobile apps (no Origin header)
         if (!origin) return callback(null, true);
-        if (env.corsOrigins.includes(origin)) return callback(null, true);
+        const normalizedOrigin = origin.replace(/\/+$/, '');
+        if (env.corsOrigins.includes('*') || env.corsOrigins.includes(normalizedOrigin)) {
+          return callback(null, true);
+        }
         return callback(new Error('Not allowed by CORS'));
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

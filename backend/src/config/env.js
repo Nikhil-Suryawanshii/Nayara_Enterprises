@@ -39,7 +39,12 @@ if (data.NODE_ENV === 'production' && !data.API_ACCESS_KEY) {
 }
 
 const corsOrigins = data.CORS_ORIGIN.split(',')
-  .map((origin) => origin.trim())
+  .map((origin) =>
+    origin
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .replace(/\/+$/, '')
+  )
   .filter(Boolean);
 
 export const env = Object.freeze({
