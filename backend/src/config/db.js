@@ -16,16 +16,21 @@ export function getDBStatus() {
   };
 }
 
+let listenersAttached = false;
+
 export async function connectDB(mongoUri) {
   mongoose.set('strictQuery', true);
 
-  mongoose.connection.on('error', (err) => {
-    console.error('[MongoDB] Connection error:', err.message);
-  });
+  if (!listenersAttached) {
+    mongoose.connection.on('error', (err) => {
+      console.error('[MongoDB] Connection error:', err.message);
+    });
 
-  mongoose.connection.on('disconnected', () => {
-    console.warn('[MongoDB] Disconnected');
-  });
+    mongoose.connection.on('disconnected', () => {
+      console.warn('[MongoDB] Disconnected');
+    });
+    listenersAttached = true;
+  }
 
   await mongoose.connect(mongoUri, {
     serverSelectionTimeoutMS: 10000,
