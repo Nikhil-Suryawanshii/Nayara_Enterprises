@@ -8,6 +8,9 @@ const LABELS = {
   reversed: 'Reversed',
   active: 'Active',
   inactive: 'Inactive',
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
 };
 
 export function StatusBadge({ status }) {

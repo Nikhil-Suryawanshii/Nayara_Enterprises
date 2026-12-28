@@ -34,7 +34,7 @@ export function createApp() {
         return callback(new Error('Not allowed by CORS'));
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-API-Key'],
+      allowedHeaders: ['Content-Type', 'X-API-Key', 'X-Developer-Key'],
       credentials: false,
     })
   );
@@ -48,10 +48,10 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-  // Rate limiting for /api routes (skip health check probe)
+  // Rate limiting for /api routes (skip health check probe & allow higher limit in local dev)
   const apiLimiter = rateLimit({
     windowMs: env.rateLimitWindowMs,
-    max: env.rateLimitMax,
+    max: env.isProduction ? env.rateLimitMax : Math.max(env.rateLimitMax, 1000),
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => req.path === '/v1/health' || req.path === '/v1/health/',

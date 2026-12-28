@@ -20,6 +20,9 @@ Work through the files **in order**, ticking off checkboxes and verifying each p
 | [07-phase-7-flutter-mobile-app.md](./07-phase-7-flutter-mobile-app.md) | Phase 7 — Flutter mobile application | Pending |
 | [08-phase-8-deployment.md](./08-phase-8-deployment.md) | Phase 8 — Render + Atlas deployment & production config | Pending |
 | [09-phase-9-qa-and-handover.md](./09-phase-9-qa-and-handover.md) | Phase 9 — End-to-end QA, backups & handover | Pending |
+| [10-invoice-limit-and-payment-gate.md](./10-invoice-limit-and-payment-gate.md) | Extra Module (draft sketch) — Simple 10-invoice limit | Superseded by #12 |
+| [11-invoice-credit-and-paytm-plan.md](./11-invoice-credit-and-paytm-plan.md) | Invoice Credit & Paytm Gateway Plan (Steps 1–13) | Superseded by #12 |
+| [12-manual-upi-credit-system-plan.md](./12-manual-upi-credit-system-plan.md) | Manual UPI QR Credit System + Developer Admin Approval (`M1`–`M5`) | Phase M4 built — awaiting browser & M5 QA |
 
 ---
 

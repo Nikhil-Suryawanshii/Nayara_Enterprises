@@ -32,7 +32,12 @@ export function getIndianFinancialYear(dateInput = new Date()) {
  * Atomically allocates the next sequential invoice number scoped to (financialYear, prefix).
  * Retries safely if simultaneous first-time upserts race on the unique compound index.
  */
-export async function allocateInvoiceNumber({ prefix, invoiceDate, padding = 4 }) {
+export async function allocateInvoiceNumber({
+  prefix,
+  invoiceDate,
+  padding = 4,
+  session = null,
+}) {
   const normalizedPrefix = String(prefix ?? '').trim().toUpperCase();
   if (!normalizedPrefix) {
     throw new AppError(
@@ -43,14 +48,17 @@ export async function allocateInvoiceNumber({ prefix, invoiceDate, padding = 4 }
   }
 
   const financialYear = getIndianFinancialYear(invoiceDate);
-  const maxAttempts = 5;
+  const maxAttempts = session ? 1 : 5;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
+      const options = { returnDocument: 'after', upsert: true };
+      if (session) options.session = session;
+
       const seq = await InvoiceSequence.findOneAndUpdate(
         { financialYear, prefix: normalizedPrefix },
         { $inc: { currentNumber: 1 } },
-        { returnDocument: 'after', upsert: true }
+        options
       ).lean();
 
       const numberPart = String(seq.currentNumber).padStart(padding, '0');

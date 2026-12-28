@@ -1,23 +1,31 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
+  Coins,
   CreditCard,
   FilePlus2,
   FileText,
   FolderKanban,
+  History,
   LayoutDashboard,
   Menu,
   Package,
   Settings,
+  ShoppingCart,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { creditsApi } from '../api/credits.api.js';
 import logo from '../assets/nayara-logo.png';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/invoices/new', label: 'New Invoice', icon: FilePlus2 },
   { to: '/invoices', label: 'Invoices', icon: FileText, end: true },
+  { to: '/credits', label: 'Invoice Credits', icon: Coins, end: true },
+  { to: '/credits/buy', label: 'Buy Credits', icon: ShoppingCart },
+  { to: '/credits/requests', label: 'Credit Requests', icon: History },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/categories', label: 'Categories', icon: FolderKanban },
   { to: '/payments', label: 'Payments', icon: CreditCard },
@@ -31,6 +39,9 @@ function getPageTitle(pathname) {
   if (/^\/invoices\/[^/]+\/edit$/.test(pathname)) return 'Edit Draft Invoice';
   if (/^\/invoices\/[^/]+$/.test(pathname)) return 'Invoice Details';
   if (pathname.startsWith('/invoices')) return 'Invoices';
+  if (pathname === '/credits/buy') return 'Buy More Credits';
+  if (pathname === '/credits/requests') return 'Credit Payment Requests';
+  if (pathname.startsWith('/credits')) return 'Invoice Credits';
   if (pathname.startsWith('/products')) return 'Products';
   if (pathname.startsWith('/categories')) return 'Categories';
   if (pathname.startsWith('/payments')) return 'Payments';
@@ -42,6 +53,17 @@ function getPageTitle(pathname) {
 export function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
+  const { data: creditSummary } = useQuery({
+    queryKey: ['credits', 'summary'],
+    queryFn: creditsApi.summary,
+    staleTime: 60000,
+  });
+
+  const pillClass = creditSummary?.isExhausted
+    ? 'credits-pill empty'
+    : creditSummary?.isLow
+      ? 'credits-pill low'
+      : 'credits-pill';
 
   return (
     <div className="app-shell">
@@ -105,9 +127,21 @@ export function Layout() {
             </button>
             <div className="topbar-title">{getPageTitle(pathname)}</div>
           </div>
-          <Link to="/invoices/new" className="btn btn-green btn-sm">
-            <FilePlus2 size={15} /> New Invoice
-          </Link>
+          <div className="btn-group">
+            {creditSummary ? (
+              <Link
+                to={creditSummary.isExhausted || creditSummary.isLow ? '/credits/buy' : '/credits'}
+                className={pillClass}
+                title="Available invoice credits"
+              >
+                <Coins size={14} />
+                <span>{creditSummary.availableCredits} Credits</span>
+              </Link>
+            ) : null}
+            <Link to="/invoices/new" className="btn btn-green btn-sm">
+              <FilePlus2 size={15} /> New Invoice
+            </Link>
+          </div>
         </header>
 
         <main className="page-content">

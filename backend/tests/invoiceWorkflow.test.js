@@ -9,9 +9,15 @@ test(
   async () => {
     const { env } = await import('../src/config/env.js');
     const { connectDB, disconnectDB } = await import('../src/config/db.js');
-    const { BusinessSetting, Invoice, InvoiceSequence, Payment, Product } = await import(
-      '../src/models/index.js'
-    );
+    const {
+      BusinessSetting,
+      CreditLedger,
+      Invoice,
+      InvoiceCreditBalance,
+      InvoiceSequence,
+      Payment,
+      Product,
+    } = await import('../src/models/index.js');
     const { allocateInvoiceNumber } = await import('../src/services/invoiceNumber.service.js');
     const {
       cancelInvoice,
@@ -28,6 +34,8 @@ test(
     let createdProductId = null;
     let originalPrefix = '';
     let originalTerms = '';
+    let originalBalance = null;
+    let businessId = null;
 
     await connectDB(env.mongoUri);
 
@@ -36,8 +44,13 @@ test(
         singletonKey: 'NAYARA_PRIMARY',
       }).lean();
       assert.ok(originalSettings, 'BusinessSetting must be seeded before running DB tests');
+      businessId = originalSettings._id;
       originalPrefix = originalSettings.invoiceSettings?.prefix || '';
       originalTerms = originalSettings.defaultTerms || '';
+      originalBalance = await InvoiceCreditBalance.findOne({ businessId }).lean();
+      assert.ok(originalBalance, 'InvoiceCreditBalance must be seeded (run npm run seed:credits)');
+      // Guarantee enough credits for the workflow test
+      await InvoiceCreditBalance.updateOne({ businessId }, { $set: { availableCredits: 10 } });
 
       // 1. Concurrent atomic numbering (10 parallel allocations)
       const results = await Promise.all(
@@ -229,7 +242,22 @@ test(
     } finally {
       if (createdInvoiceIds.length > 0) {
         await Payment.deleteMany({ invoiceId: { $in: createdInvoiceIds } });
+        await CreditLedger.deleteMany({
+          referenceType: 'invoice',
+          referenceId: { $in: createdInvoiceIds.map(String) },
+        });
         await Invoice.deleteMany({ _id: { $in: createdInvoiceIds } });
+      }
+      if (businessId && originalBalance) {
+        await InvoiceCreditBalance.updateOne(
+          { businessId },
+          {
+            $set: {
+              availableCredits: originalBalance.availableCredits,
+              totalUsedCredits: originalBalance.totalUsedCredits,
+            },
+          }
+        );
       }
       if (createdProductId) {
         await Product.deleteOne({ _id: createdProductId });

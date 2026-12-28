@@ -11,7 +11,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getErrorMessage } from '../../api/client.js';
 import { invoicesApi } from '../../api/invoices.api.js';
 import { paymentsApi } from '../../api/payments.api.js';
@@ -24,11 +24,13 @@ import { formatPaise, paiseToRupeeInput, rupeesToPaise } from '../../utils/money
 
 export function InvoiceDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { showToast } = useToast();
 
   const [pdfModal, setPdfModal] = useState({ open: false, url: '', filename: '' });
   const [issueOpen, setIssueOpen] = useState(false);
+  const [noCreditsOpen, setNoCreditsOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [payOpen, setPayOpen] = useState(false);
@@ -61,10 +63,18 @@ export function InvoiceDetailPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['invoices'] });
       qc.invalidateQueries({ queryKey: ['reports'] });
+      qc.invalidateQueries({ queryKey: ['credits'] });
       showToast('Invoice issued successfully');
       setIssueOpen(false);
     },
-    onError: (err) => showToast(getErrorMessage(err), 'error'),
+    onError: (err) => {
+      if (err.status === 402 || err.code === 'INSUFFICIENT_CREDITS') {
+        setIssueOpen(false);
+        setNoCreditsOpen(true);
+      } else {
+        showToast(getErrorMessage(err), 'error');
+      }
+    },
   });
 
   const cancelMutation = useMutation({
@@ -469,11 +479,23 @@ export function InvoiceDetailPage() {
       <ConfirmDialog
         open={issueOpen}
         title="Issue Invoice?"
-        message="Issuing assigns a permanent invoice number and freezes all snapshots. Issued invoices cannot be edited."
+        message="Issuing assigns a permanent invoice number, deducts 1 invoice credit, and freezes all snapshots. Issued invoices cannot be edited."
         confirmLabel="Issue Now"
         loading={issueMutation.isPending}
         onConfirm={() => issueMutation.mutate()}
         onClose={() => setIssueOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={noCreditsOpen}
+        title="All Invoice Credits Used"
+        message="Your draft invoice is safely saved. Please request more invoice credits via UPI payment to issue new invoices."
+        confirmLabel="Buy More Credits"
+        onConfirm={() => {
+          setNoCreditsOpen(false);
+          navigate('/credits/buy');
+        }}
+        onClose={() => setNoCreditsOpen(false)}
       />
 
       <ConfirmDialog

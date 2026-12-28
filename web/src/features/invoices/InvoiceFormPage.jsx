@@ -369,11 +369,20 @@ export function InvoiceFormPage() {
           await invoicesApi.issue(savedId);
           qc.invalidateQueries({ queryKey: ['invoices'] });
           qc.invalidateQueries({ queryKey: ['reports'] });
+          qc.invalidateQueries({ queryKey: ['credits'] });
           showToast('Invoice issued successfully!');
           navigate(`/invoices/${savedId}`);
         } catch (issueErr) {
-          showToast(`Draft saved, but could not issue: ${getErrorMessage(issueErr)}`, 'error');
-          navigate(`/invoices/${savedId}`);
+          if (issueErr.status === 402 || issueErr.code === 'INSUFFICIENT_CREDITS') {
+            showToast(
+              'Draft saved! All invoice credits are used — please buy more credits to issue.',
+              'error'
+            );
+            navigate('/credits/buy');
+          } else {
+            showToast(`Draft saved, but could not issue: ${getErrorMessage(issueErr)}`, 'error');
+            navigate(`/invoices/${savedId}`);
+          }
         }
       } else {
         showToast(isEditing ? 'Draft updated' : 'Draft saved');

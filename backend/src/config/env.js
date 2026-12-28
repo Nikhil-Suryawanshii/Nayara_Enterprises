@@ -14,6 +14,10 @@ const envSchema = z.object({
     ),
   CORS_ORIGIN: z.string().trim().default('http://localhost:5173'),
   API_ACCESS_KEY: z.string().trim().default(''),
+  DEVELOPER_API_KEY: z.string().trim().default(''),
+  DEVELOPER_UPI_ID: z.string().trim().default(''),
+  DEVELOPER_UPI_NAME: z.string().trim().default(''),
+  DEVELOPER_UPI_QR_URL: z.string().trim().default(''),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
 });
@@ -55,6 +59,10 @@ export const env = Object.freeze({
   mongoUri: data.MONGODB_URI,
   corsOrigins,
   apiAccessKey: data.API_ACCESS_KEY,
+  developerApiKey: data.DEVELOPER_API_KEY,
+  developerUpiId: data.DEVELOPER_UPI_ID,
+  developerUpiName: data.DEVELOPER_UPI_NAME,
+  developerUpiQrUrl: data.DEVELOPER_UPI_QR_URL,
   rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
   rateLimitMax: data.RATE_LIMIT_MAX,
 });

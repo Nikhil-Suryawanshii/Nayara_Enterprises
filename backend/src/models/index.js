@@ -1,6 +1,10 @@
 export { BusinessSetting } from './BusinessSetting.model.js';
 export { Category } from './Category.model.js';
+export { CreditLedger } from './CreditLedger.model.js';
+export { CreditPackage } from './CreditPackage.model.js';
+export { CreditPaymentRequest } from './CreditPaymentRequest.model.js';
 export { Invoice } from './Invoice.model.js';
+export { InvoiceCreditBalance } from './InvoiceCreditBalance.model.js';
 export { InvoiceSequence } from './InvoiceSequence.model.js';
 export { Payment } from './Payment.model.js';
 export { Product } from './Product.model.js';

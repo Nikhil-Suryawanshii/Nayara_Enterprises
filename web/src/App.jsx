@@ -6,6 +6,9 @@ import { AccessKeyModal } from './components/AccessKeyModal.jsx';
 import { Layout } from './components/Layout.jsx';
 import { ToastProvider } from './components/States.jsx';
 import { CategoriesPage } from './features/categories/CategoriesPage.jsx';
+import { BuyCreditsPage } from './features/credits/BuyCreditsPage.jsx';
+import { CreditsDashboardPage } from './features/credits/CreditsDashboardPage.jsx';
+import { PaymentRequestsPage } from './features/credits/PaymentRequestsPage.jsx';
 import { DashboardPage } from './features/dashboard/DashboardPage.jsx';
 import { InvoiceDetailPage } from './features/invoices/InvoiceDetailPage.jsx';
 import { InvoiceFormPage } from './features/invoices/InvoiceFormPage.jsx';
@@ -19,7 +22,10 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (error?.status >= 400 && error?.status < 500) return false;
+        return failureCount < 1;
+      },
     },
   },
 });
@@ -48,6 +54,9 @@ function AppRoutes() {
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/credits" element={<CreditsDashboardPage />} />
+          <Route path="/credits/buy" element={<BuyCreditsPage />} />
+          <Route path="/credits/requests" element={<PaymentRequestsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

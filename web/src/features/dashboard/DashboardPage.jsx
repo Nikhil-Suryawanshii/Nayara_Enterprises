@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Eye, FilePlus2, FileText } from 'lucide-react';
+import { AlertTriangle, Coins, Eye, FilePlus2, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { creditsApi } from '../../api/credits.api.js';
 import { reportsApi } from '../../api/reports.api.js';
 import { EmptyState, ErrorBanner, LoadingState } from '../../components/States.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
@@ -12,11 +13,16 @@ export function DashboardPage() {
     queryKey: ['reports', 'summary', 'dashboard'],
     queryFn: () => reportsApi.summary(),
   });
+  const creditsQuery = useQuery({
+    queryKey: ['credits', 'summary'],
+    queryFn: creditsApi.summary,
+  });
 
   if (isLoading) return <LoadingState message="Loading dashboard..." />;
   if (error) return <ErrorBanner error={error} onRetry={refetch} />;
 
   const { countsByStatus, totals, recentInvoices } = data;
+  const credits = creditsQuery.data;
 
   return (
     <div>
@@ -34,6 +40,30 @@ export function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {credits?.isExhausted ? (
+        <div className="alert alert-error">
+          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+          <div style={{ flex: 1 }}>
+            <strong>All invoice credits have been used.</strong> Request more credits to keep
+            issuing new invoices.
+          </div>
+          <Link to="/credits/buy" className="btn btn-danger btn-sm">
+            Buy More Credits
+          </Link>
+        </div>
+      ) : credits?.isLow ? (
+        <div className="alert alert-warning">
+          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+          <div style={{ flex: 1 }}>
+            <strong>Low invoice credits:</strong> Only <strong>{credits.availableCredits}</strong>{' '}
+            remaining.
+          </div>
+          <Link to="/credits/buy" className="btn btn-primary btn-sm">
+            Buy More Credits
+          </Link>
+        </div>
+      ) : null}
 
       <div className="kpi-grid">
         <div className="kpi-card">
@@ -64,6 +94,24 @@ export function DashboardPage() {
             {formatPaise(totals.igstPaise)}
           </span>
         </div>
+
+        {credits ? (
+          <Link
+            to="/credits"
+            className="kpi-card green"
+            style={
+              credits.isExhausted ? { borderTopColor: 'var(--danger)' } : undefined
+            }
+          >
+            <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Coins size={13} /> Invoice Credits
+            </span>
+            <span className="kpi-value mono">{credits.availableCredits}</span>
+            <span className="kpi-sub">
+              {credits.totalUsedCredits} used · {credits.totalPurchasedCredits} purchased
+            </span>
+          </Link>
+        ) : null}
       </div>
 
       <div className="grid-2" style={{ marginBottom: 16 }}>

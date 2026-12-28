@@ -1,7 +1,9 @@
+import mongoose from 'mongoose';
 import { BusinessSetting, Invoice, Product } from '../models/index.js';
 import { AppError } from '../utils/AppError.js';
 import { amountInWords } from '../utils/amountInWords.js';
 import { buildPaginationMeta, escapeRegex, getPagination } from '../utils/pagination.js';
+import { consumeCreditForInvoice } from './credit.service.js';
 import { calculateInvoiceTotals } from './gstCalculator.service.js';
 import { allocateInvoiceNumber } from './invoiceNumber.service.js';
 
@@ -264,6 +266,16 @@ export async function issueInvoice(id) {
     );
   }
 
+  // Fail fast before opening a transaction if invoice prefix is not configured
+  const prefix = String(settings.invoiceSettings?.prefix || '').trim().toUpperCase();
+  if (!prefix) {
+    throw new AppError(
+      422,
+      'INVOICE_PREFIX_MISSING',
+      'Please configure an invoice prefix in Business Settings before issuing an invoice.'
+    );
+  }
+
   // Re-run backend calculation to guarantee totals integrity at issue time
   const calculated = calculateInvoiceTotals({
     invoiceType: existing.invoiceType,
@@ -274,45 +286,77 @@ export async function issueInvoice(id) {
     applyRoundOff: existing.roundOffPaise !== 0,
   });
 
-  // Ensure atomic sequence allocation happens only for valid issue-ready drafts
-  const { financialYear, invoiceNumber } = await allocateInvoiceNumber({
-    prefix: settings.invoiceSettings?.prefix,
-    invoiceDate: existing.invoiceDate,
-  });
+  // Execute sequence allocation, invoice issue, credit debit & ledger write atomically.
+  // If any step fails (e.g., 0 credits or conflict), the entire transaction rolls back.
+  let issued = null;
+  let remainingCredits = 0;
 
-  const issued = await Invoice.findOneAndUpdate(
-    { _id: id, status: 'draft' },
-    {
-      $set: {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const lockedDraft = await Invoice.findOne({ _id: id, status: 'draft' })
+        .session(session)
+        .lean();
+      if (!lockedDraft) {
+        throw new AppError(
+          409,
+          'ISSUE_CONFLICT',
+          'Invoice was already issued by another request'
+        );
+      }
+
+      const { financialYear, invoiceNumber } = await allocateInvoiceNumber({
+        prefix,
+        invoiceDate: lockedDraft.invoiceDate,
+        session,
+      });
+
+      const updatedBalance = await consumeCreditForInvoice({
+        businessId: settings._id,
+        invoiceId: lockedDraft._id,
         invoiceNumber,
-        financialYear,
-        status: 'issued',
-        issuedAt: new Date(),
-        businessSnapshot: buildBusinessSnapshot(settings),
-        bankDetailsSnapshot: buildBankSnapshot(settings),
-        declarationSnapshot: existing.declarationSnapshot || settings.defaultDeclaration || '',
-        termsSnapshot: existing.termsSnapshot || settings.defaultTerms || '',
-        items: calculated.items,
-        subtotalPaise: calculated.subtotalPaise,
-        invoiceDiscountPaise: calculated.invoiceDiscountPaise,
-        taxSummary: calculated.taxSummary,
-        taxBreakup: calculated.taxBreakup,
-        roundOffPaise: calculated.roundOffPaise,
-        grandTotalPaise: calculated.grandTotalPaise,
-        amountPaidPaise: 0,
-        balanceAmountPaise: calculated.grandTotalPaise,
-      },
-    },
-    { returnDocument: 'after', runValidators: true }
-  ).lean();
+        session,
+      });
+      remainingCredits = updatedBalance.availableCredits;
 
-  if (!issued) {
-    throw new AppError(409, 'ISSUE_CONFLICT', 'Invoice was already issued by another request');
+      issued = await Invoice.findOneAndUpdate(
+        { _id: id, status: 'draft' },
+        {
+          $set: {
+            invoiceNumber,
+            financialYear,
+            status: 'issued',
+            issuedAt: new Date(),
+            businessSnapshot: buildBusinessSnapshot(settings),
+            bankDetailsSnapshot: buildBankSnapshot(settings),
+            declarationSnapshot: lockedDraft.declarationSnapshot || settings.defaultDeclaration || '',
+            termsSnapshot: lockedDraft.termsSnapshot || settings.defaultTerms || '',
+            items: calculated.items,
+            subtotalPaise: calculated.subtotalPaise,
+            invoiceDiscountPaise: calculated.invoiceDiscountPaise,
+            taxSummary: calculated.taxSummary,
+            taxBreakup: calculated.taxBreakup,
+            roundOffPaise: calculated.roundOffPaise,
+            grandTotalPaise: calculated.grandTotalPaise,
+            amountPaidPaise: 0,
+            balanceAmountPaise: calculated.grandTotalPaise,
+          },
+        },
+        { session, returnDocument: 'after', runValidators: true }
+      ).lean();
+
+      if (!issued) {
+        throw new AppError(409, 'ISSUE_CONFLICT', 'Invoice was already issued by another request');
+      }
+    });
+  } finally {
+    await session.endSession();
   }
 
   return {
     invoice: issued,
     amountInWords: amountInWords(issued.grandTotalPaise),
+    remainingCredits,
     warnings: buildSupplyWarnings(issued, settings),
   };
 }
